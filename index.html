@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مخطط 2027 — Jojo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Tajawal"', '"Cairo"', 'sans-serif'],
+            display: ['"Cairo"', '"Tajawal"', 'sans-serif'],
+          },
+          colors: {
+            darkbg: '#0f1117',
+            darkcard: '#171923',
+            darkborder: '#252936',
+            lavender: '#9082f6',
+            emerald: '#34d399',
+            amber: '#fbbf24',
+            rose: '#fb7185',
+            sky: '#38bdf8',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    html:not(.dark) { color-scheme: light; }
+    body { font-family: 'Tajawal', 'Cairo', sans-serif; transition: background-color 0.2s, color 0.2s; }
+    h1, h2, h3, h4 { font-family: 'Cairo', 'Tajawal', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(144, 130, 246, 0.35); border-radius: 9999px; }
+
+    .whiteboard-canvas {
+      background-color: #ffffff;
+      background-image: radial-gradient(#d1d5db 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
+      color: #1f2937;
+    }
+    .wb-item { position: absolute; user-select: none; touch-action: none; cursor: grab; }
+    .wb-item:active { cursor: grabbing; z-index: 40; box-shadow: 0 18px 30px -10px rgba(0,0,0,0.22); }
+    .journal-lines {
+      background-image: repeating-linear-gradient(transparent, transparent 31px, rgba(144, 130, 246, 0.16) 32px);
+      line-height: 32px;
+    }
+    .heatmap-cell { width: 13px; height: 13px; border-radius: 3px; cursor: pointer; transition: transform 0.12s; }
+    .heatmap-cell:hover { transform: scale(1.28); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-darkbg dark:text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 left-4 z-[80] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder rounded-2xl p-5 max-w-sm w-full shadow-2xl">
+      <h3 id="confirm-title" class="text-lg font-bold mb-2">تأكيد</h3>
+      <p id="confirm-desc" class="text-sm text-slate-600 dark:text-slate-400 mb-5"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm bg-slate-100 dark:bg-darkborder hover:opacity-80">إلغاء</button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm bg-rose text-white font-semibold hover:opacity-90">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Book Notes Modal -->
+  <div id="book-notes-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder rounded-2xl p-5 max-w-lg w-full shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="bn-title" class="text-lg font-bold">ملاحظاتي عن الكتاب</h3>
+        <button onclick="closeModal('book-notes-modal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-darkborder">×</button>
+      </div>
+      <textarea id="bn-textarea" rows="8" placeholder="اكتبي ملخصك، اقتباساتك، أو أفكارك حول هذا الكتاب..." class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm outline-none focus:border-lavender leading-relaxed"></textarea>
+      <div class="flex justify-end gap-2 mt-4">
+        <button onclick="closeModal('book-notes-modal')" class="px-4 py-2 rounded-xl text-sm bg-slate-100 dark:bg-darkborder">إغلاق</button>
+        <button onclick="saveBookNotes()" class="px-5 py-2 rounded-xl text-sm bg-lavender text-white font-semibold">حفظ الملاحظات</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex flex-1 min-h-screen relative">
+    <!-- Mobile Overlay -->
+    <div id="sidebar-overlay" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden"></div>
+
+    <!-- Collapsible Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 right-0 z-40 h-screen w-64 shrink-0 bg-white dark:bg-darkcard border-l border-slate-200 dark:border-darkborder flex flex-col transition-transform duration-200 translate-x-full lg:translate-x-0">
+      <div class="p-4 border-b border-slate-200 dark:border-darkborder flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-lavender to-sky flex items-center justify-center text-white font-extrabold text-sm">J</div>
+          <div>
+            <h1 class="font-bold text-sm leading-tight">مخطط 2027</h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Jojo • مساحتي الخاصة</p>
+          </div>
+        </div>
+        <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-darkborder">×</button>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto p-3 space-y-4 text-sm"></nav>
+
+      <div class="p-3 border-t border-slate-200 dark:border-darkborder text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+        <span>حفظ تلقائي محلي</span>
+        <span class="inline-flex items-center gap-1.5 text-emerald font-medium"><span class="w-2 h-2 rounded-full bg-emerald"></span> نشط</span>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Sticky Top Bar -->
+      <header class="sticky top-0 z-20 bg-white/90 dark:bg-darkcard/90 backdrop-blur-md border-b border-slate-200 dark:border-darkborder px-3 sm:px-5 py-2.5 flex flex-wrap items-center gap-2 justify-between">
+        <div class="flex items-center gap-2 min-w-0 flex-wrap">
+          <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-darkborder" aria-label="القائمة">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div id="top-countdowns-container" class="flex items-center gap-1.5 flex-wrap"></div>
+        </div>
+
+        <div class="order-3 xl:order-2 w-full xl:flex-1 xl:max-w-xs">
+          <input id="top-quick-note" type="text" placeholder="ملاحظة سريعة اليوم... (تُحفظ تلقائياً)" class="w-full px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs outline-none focus:border-lavender" />
+        </div>
+
+        <div class="order-2 xl:order-3 flex items-center gap-1.5 flex-wrap">
+          <button onclick="switchSection('vision')" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-darkbg border border-slate-300 dark:border-darkborder hover:border-lavender text-xs font-semibold inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-lavender"></span><span>لوحة الرؤية</span>
+          </button>
+          <button onclick="switchSection('photos')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder hover:border-rose text-xs font-semibold inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose"></span><span>صوري اليومية</span>
+          </button>
+          <button onclick="exportData()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-darkborder hover:opacity-80 text-xs font-medium">تصدير</button>
+          <label class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-darkborder hover:opacity-80 text-xs font-medium cursor-pointer">
+            استيراد
+            <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+          </label>
+          <button onclick="toggleTheme()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-darkborder hover:opacity-80 text-xs font-medium">
+            <span id="theme-icon">فاتح</span>
+          </button>
+          <button onclick="confirmReset()" class="px-2.5 py-1.5 rounded-xl bg-rose/10 text-rose hover:bg-rose/20 text-xs font-medium">ضبط</button>
+        </div>
+      </header>
+
+      <main id="app-content" class="flex-1 p-3 sm:p-5 lg:p-6 max-w-7xl w-full mx-auto"></main>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. State & LocalStorage Persistence
+    // =========================================================
+    const STORAGE_KEY = 'jojo_planner_2027_v3';
+    const WEEK_DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const MOODS = ['هادئة', 'مركّزة', 'راضية', 'مرتاحة', 'عادية', 'مرهقة', 'متوترة', 'مشتتة', 'مضغوطة', 'متقلبة'];
+    const TAG_COLORS = {
+      'دراسة': 'bg-lavender/15 text-lavender border-lavender/30',
+      'رياضة': 'bg-emerald/15 text-emerald border-emerald/30',
+      'عائلة': 'bg-amber/15 text-amber border-amber/30',
+      'مهام': 'bg-sky/15 text-sky border-sky/30',
+      'راحة': 'bg-rose/15 text-rose border-rose/30'
+    };
+
+    function getTodayDayName() { return WEEK_DAYS[new Date().getDay()]; }
+    function uid(p = 'id') { return p + '_' + Math.random().toString(36).slice(2, 9); }
+    function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function escapeAttr(s) { return escapeHtml(s); }
+    function cardCls(extra = '') { return `bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-sm ${extra}`; }
+
+    const DEFAULT_STATE = {
+      theme: 'dark',
+      activeSection: 'daily',
+      quickNote: 'اللهم يسّر لي أمري واكتب لي الخير في كل خطوة',
+      milestones: [
+        { id: 'ms1', title: 'بداية خطة المذاكرة', date: '2027-01-07T09:00', color: '#9082f6', pinned: true },
+        { id: 'ms2', title: 'مراجعة منتصف الشهر', date: '2027-01-15T18:00', color: '#38bdf8', pinned: true },
+        { id: 'ms3', title: 'موعد مهم', date: '2027-03-01T09:00', color: '#34d399', pinned: true }
+      ],
+      daily: {
+        mood: 'هادئة',
+        energy: 4,
+        journal: 'يوم هادئ ومنظم — أركز على خطوات صغيرة وثابتة.',
+        supplements: [
+          { id: 's1', name: 'فيتامين D', time: 'بعد الفطور', done: false },
+          { id: 's2', name: 'أوميغا 3', time: 'مع الغداء', done: false },
+          { id: 's3', name: 'مغنيسيوم', time: 'مساءً', done: false }
+        ],
+        tasks: [
+          { id: 't1', text: 'قراءة أذكار الصباح والمساء', done: false },
+          { id: 't2', text: 'مراجعة هدف اليوم الأساسي', done: false }
+        ]
+      },
+      weekly: {
+        focusNote: 'أسبوع هادئ وثابت — خطوة يومية صغيرة تصنع فرقاً كبيراً.',
+        blocks: [
+          { id: 'w1', day: 'الأحد', time: '16:00 - 17:30', title: 'جلسة دراسة ومراجعة', tag: 'دراسة', done: false },
+          { id: 'w2', day: 'الإثنين', time: '17:00 - 17:45', title: 'تمرين منزلي علوي', tag: 'رياضة', done: false },
+          { id: 'w3', day: 'الخميس', time: '16:00 - 18:00', title: 'مراجعة أسبوعية', tag: 'دراسة', done: false },
+          { id: 'w4', day: 'الجمعة', time: '20:00 - 21:30', title: 'وقت عائلي', tag: 'عائلة', done: false }
+        ]
+      },
+      visionFilter: 'الكل',
+      visionItems: [
+        { id: 'vb1', type: 'note', x: 32, y: 32, w: 220, bg: '#fef08a', text: '2027: سنة الهدوء والإنجاز الحقيقي', tag: 'الأحلام' },
+        { id: 'vb2', type: 'note', x: 280, y: 44, w: 220, bg: '#e9d5ff', text: 'علاقتي بربي أقوى، وصحتي أفضل', tag: 'النفس والصحة' },
+        { id: 'vb3', type: 'note', x: 528, y: 36, w: 220, bg: '#bae6fd', text: 'أدخل جامعة أحلامي وأطور إنجليزيتي', tag: 'الدراسة' }
+      ],
+      dailyPhotos: [],
+      goals: [
+        { id: 'g1', title: 'علاقتي بربي أقوى', target: 'ثبات وخشوع يومي', subtasks: [{ id: 'gs1', text: 'المحافظة على الأذكار والورد اليومي', done: false }] },
+        { id: 'g2', title: 'أطور إنجليزيتي', target: 'ممارسة يومية مستمرة', subtasks: [{ id: 'gs2', text: 'استماع أو قراءة 15 دقيقة يومياً', done: false }] },
+        { id: 'g3', title: 'أدخل جامعة أحلامي', target: 'تركيز على الدراسة والاستعداد', subtasks: [{ id: 'gs3', text: 'الالتزام بالجدول الأسبوعي', done: false }] },
+        { id: 'g4', title: 'أنحف', target: 'نزول صحي بدون قسوة', subtasks: [{ id: 'gs4', text: 'الالتزام بالصيام والوجبات المتوازنة', done: false }] },
+        { id: 'g5', title: 'أحسن من صحتي', target: 'نشاط وحيوية ومكملات منتظمة', subtasks: [{ id: 'gs5', text: 'تمرين منزلي 3 أيام أسبوعياً', done: false }] }
+      ],
+      lifeWheel: [
+        { id: 'lw1', name: 'علاقتي بربي', value: 8 },
+        { id: 'lw2', name: 'الصحة واللياقة', value: 6 },
+        { id: 'lw3', name: 'الدراسة واللغة', value: 7 },
+        { id: 'lw4', name: 'العائلة والأصدقاء', value: 8 },
+        { id: 'lw5', name: 'الراحة النفسية', value: 7 }
+      ],
+      yearReview: {
+        heatmap: {},
+        highlights: [
+          { month: 'يناير', text: '' }, { month: 'فبراير', text: '' }, { month: 'مارس', text: '' },
+          { month: 'أبريل', text: '' }, { month: 'مايو', text: '' }, { month: 'يونيو', text: '' },
+          { month: 'يوليو', text: '' }, { month: 'أغسطس', text: '' }, { month: 'سبتمبر', text: '' },
+          { month: 'أكتوبر', text: '' }, { month: 'نوفمبر', text: '' }, { month: 'ديسمبر', text: '' }
+        ]
+      },
+      library: {
+        current: { id: 'b_cur', title: 'العادات الذرية — Atomic Habits', total: 320, read: 132, notes: 'أهم فكرة: التحسن بنسبة 1% يومياً يصنع فرقاً مذهلاً على المدى الطويل.' },
+        completed: [
+          { id: 'b1', title: 'محاط بالحمقى', year: '2026', notes: 'كتاب خفيف وممتع عن أنماط الشخصيات وطريقة التواصل معها.' }
+        ]
+      },
+      habits: [
+        { id: 'h1', name: 'شرب 2 لتر ماء', days: Array(30).fill(false) },
+        { id: 'h2', name: 'ممارسة الإنجليزية 15 د', days: Array(30).fill(false) },
+        { id: 'h3', name: 'الورد اليومي والأذكار', days: Array(30).fill(false) }
+      ],
+      workouts: [
+        { id: 'wo1', day: 'اليوم 1 — علوي (بار + بنش)', completed: false, exercises: [{ id: 'e1', name: 'بنش برس بالبار', sets: '3', reps: '10', weight: '20 كجم' }, { id: 'e2', name: 'تجديف بالدمبل', sets: '3', reps: '12', weight: '8 كجم' }] },
+        { id: 'wo2', day: 'اليوم 2 — سفلي وكور', completed: false, exercises: [{ id: 'e3', name: 'سكوات بالبار/الدمبل', sets: '4', reps: '10', weight: '15 كجم' }, { id: 'e4', name: 'بلانك', sets: '3', reps: '45 ث', weight: 'وزن الجسم' }] },
+        { id: 'wo3', day: 'اليوم 3 — جسم كامل', completed: false, exercises: [{ id: 'e5', name: 'ضغط كتف بالدمبل', sets: '3', reps: '12', weight: '6 كجم' }, { id: 'e6', name: 'ديدلفت روماني', sets: '3', reps: '10', weight: '20 كجم' }] }
+      ],
+      meals: {
+        fasting: { targetHours: 14, startTime: null, running: false },
+        water: { cups: 3, goal: 8, cupMl: 250 },
+        plan: [
+          { day: 'الأحد', meal: 'دجاج مشوي + أرز + سلطة' },
+          { day: 'الإثنين', meal: 'شوفان بالبروتين + فاكهة' },
+          { day: 'الثلاثاء', meal: 'تونة أو سلمون + بطاطس' },
+          { day: 'الأربعاء', meal: 'بيض + خبز بر + أفوكادو' },
+          { day: 'الخميس', meal: 'باستا خفيفة بالدجاج' },
+          { day: 'الجمعة', meal: 'غداء عائلي متوازن' },
+          { day: 'السبت', meal: 'سلطة غنية + حساء' }
+        ],
+        shopping: [
+          { id: 'sh1', text: 'صدور دجاج', done: false },
+          { id: 'sh2', text: 'شوفان', done: false },
+          { id: 'sh3', text: 'خضار طازجة', done: false }
+        ]
+      },
+      skincare: {
+        am: [{ id: 'sk1', name: 'غسول لطيف', done: false }, { id: 'sk2', name: 'مرطب + واقي شمس', done: false }],
+        pm: [{ id: 'sk3', name: 'غسول لطيف', done: false }, { id: 'sk4', name: 'سيروم/علاج المساء', done: false }],
+        schedule: [
+          { day: 'السبت', active: 'أكرتين' }, { day: 'الأحد', active: 'راحة وترطيب' },
+          { day: 'الإثنين', active: 'تونر' }, { day: 'الثلاثاء', active: 'راحة وترطيب' },
+          { day: 'الأربعاء', active: 'مسحات ستردكس' }, { day: 'الخميس', active: 'راحة وترطيب' },
+          { day: 'الجمعة', active: 'أكرتين' }
+        ]
+      },
+      budget: [
+        { id: 'bu1', tier: 'الآن', name: 'مستلزمات يومية ومكملات', price: 150, bought: false },
+        { id: 'bu2', tier: 'لاحقاً', name: 'سماعة مريحة للمذاكرة', price: 420, bought: false },
+        { id: 'bu3', tier: 'مواسم التخفيضات', name: 'ملابس رياضية جديدة', price: 280, bought: false }
+      ],
+      archive: [
+        { id: 'ar1', title: 'ملاحظات عامة وأفكار مؤجلة', content: 'أي مهمة تؤجلينها من صفحة اليوم تظهر هنا تلقائياً.' }
+      ]
+    };
+
+    let state = loadState();
+    let activeBookNoteTarget = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('مساحة التخزين المحلية ممتلئة تقريباً (احذفي بعض الصور الكبيرة).', 'rose');
+      }
+    }
+
+    function compressImage(file, maxWidth = 800, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // =========================================================
+    // 2. Navigation
+    // =========================================================
+    const NAV_GROUPS = [
+      { label: 'اليومي', items: [{ id: 'daily', label: 'اليوم' }, { id: 'weekly', label: 'أسبوعي' }, { id: 'milestones', label: 'المواعيد المهمة' }] },
+      { label: 'الرؤية', items: [{ id: 'vision', label: 'لوحة الرؤية (بيضاء)' }, { id: 'photos', label: 'صوري اليومية' }, { id: 'goals', label: 'أهداف 2027' }, { id: 'wheel', label: 'عجلة الحياة' }, { id: 'year', label: 'سنتي 2027' }] },
+      { label: 'الصحة', items: [{ id: 'habits', label: 'العادات' }, { id: 'workouts', label: 'التمارين المنزلية' }, { id: 'meals', label: 'الوجبات والصيام والماء' }, { id: 'skincare', label: 'روتين العناية' }] },
+      { label: 'الحياة والأرشيف', items: [{ id: 'library', label: 'المكتبة وملاحظاتي' }, { id: 'budget', label: 'الميزانية والأمنيات' }, { id: 'archive', label: 'الأرشيف والمشاريع' }] }
+    ];
+
+    function renderSidebar() {
+      document.getElementById('sidebar-nav').innerHTML = NAV_GROUPS.map(g => `
+        <div>
+          <div class="px-2.5 mb-1.5 text-[11px] font-bold text-slate-400 dark:text-slate-500">${g.label}</div>
+          <div class="space-y-0.5">
+            ${g.items.map(it => {
+              const active = state.activeSection === it.id;
+              return `<button onclick="switchSection('${it.id}')" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right transition ${active ? 'bg-lavender/15 text-lavender font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-darkborder/70'}">
+                <span class="w-1.5 h-1.5 rounded-full ${active ? 'bg-lavender' : 'bg-slate-400/50'}"></span>
+                <span class="truncate">${it.label}</span>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function switchSection(id) {
+      state.activeSection = id;
+      saveState();
+      renderSidebar();
+      renderApp();
+      toggleSidebar(false);
+    }
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const ov = document.getElementById('sidebar-overlay');
+      sb.classList.toggle('translate-x-full', !open);
+      ov.classList.toggle('hidden', !open);
+    }
+
+    // =========================================================
+    // 3. Theme, Toast, Modals, Countdowns, Backup
+    // =========================================================
+    function applyTheme() {
+      const html = document.documentElement;
+      const isDark = state.theme === 'dark';
+      html.classList.toggle('dark', isDark);
+      document.getElementById('theme-icon').textContent = isDark ? 'فاتح' : 'داكن';
+    }
+    function toggleTheme() { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); saveState(); }
+
+    function showToast(msg, color = 'emerald') {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const map = { emerald: 'border-emerald/40', rose: 'border-rose/40', lavender: 'border-lavender/40', amber: 'border-amber/40' };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl bg-white dark:bg-darkcard border ${map[color] || 'border-lavender/40'} shadow-lg text-xs font-medium`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function openConfirm(title, desc, onOk) {
+      const m = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-desc').textContent = desc;
+      m.classList.remove('hidden'); m.classList.add('flex');
+      document.getElementById('confirm-cancel').onclick = () => closeModal('confirm-modal');
+      document.getElementById('confirm-ok').onclick = () => { closeModal('confirm-modal'); onOk(); };
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function updateCountdownDisplay() {
+      const container = document.getElementById('top-countdowns-container');
+      if (!container) return;
+      const pinnedList = state.milestones.filter(m => m.pinned).slice(0, 3);
+      const list = pinnedList.length ? pinnedList : state.milestones.slice(0, 3);
+
+      if (!list.length) {
+        container.innerHTML = `<button onclick="switchSection('milestones')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs text-slate-500">إضافة مواعيد (حتى 3)</button>`;
+        return;
+      }
+
+      container.innerHTML = list.map(m => {
+        const diff = new Date(m.date).getTime() - Date.now();
+        let label = 'حان الموعد';
+        if (!isNaN(diff) && diff > 0) {
+          const d = Math.floor(diff / 86400000);
+          const h = Math.floor((diff / 3600000) % 24);
+          const min = Math.floor((diff / 60000) % 60);
+          label = `${d}ي ${String(h).padStart(2,'0')}س ${String(min).padStart(2,'0')}د`;
+        }
+        const color = m.color || '#9082f6';
+        return `
+          <button onclick="switchSection('milestones')" class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition text-right hover:opacity-90" style="background:${color}18; border-color:${color}45;">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${color};"></span>
+            <div class="min-w-0 leading-tight">
+              <div class="text-[10px] font-bold truncate max-w-[95px] sm:max-w-[125px]" style="color:${color};">${escapeHtml(m.title)}</div>
+              <div class="text-[11px] font-bold tabular-nums">${label}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'jojo-planner-2027-backup.json'; a.click();
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير النسخة الاحتياطية بنجاح');
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          state = { ...structuredClone(DEFAULT_STATE), ...parsed };
+          saveState(); applyTheme(); renderSidebar(); renderApp(); updateCountdownDisplay();
+          showToast('تم استيراد البيانات بنجاح');
+        } catch (e) { showToast('ملف JSON غير صالح', 'rose'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmReset() {
+      openConfirm('إعادة ضبط المخطط', 'سيتم حذف جميع بياناتك المحلية واستعادة الإعدادات الافتراضية.', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = structuredClone(DEFAULT_STATE);
+        saveState(); applyTheme(); renderSidebar(); renderApp(); updateCountdownDisplay();
+        showToast('تمت إعادة الضبط');
+      });
+    }
+
+    // =========================================================
+    // 4. Views Router
+    // =========================================================
+    function renderApp() {
+      const root = document.getElementById('app-content');
+      const views = {
+        daily: renderDaily,
+        weekly: renderWeekly,
+        milestones: renderMilestones,
+        vision: renderVisionBoard,
+        photos: renderDailyPhotos,
+        goals: renderGoals,
+        wheel: renderLifeWheel,
+        year: renderYearReview,
+        habits: renderHabits,
+        workouts: renderWorkouts,
+        meals: renderMeals,
+        skincare: renderSkincare,
+        library: renderLibrary,
+        budget: renderBudget,
+        archive: renderArchive
+      };
+      root.innerHTML = (views[state.activeSection] || renderDaily)();
+      if (state.activeSection === 'meals') updateFastingUI();
+      if (state.activeSection === 'vision') initWhiteboardDrag();
+    }
+
+    // --- DAILY VIEW (Water Cup -> Daily Tasks -> Vitamins -> Mood & Journal) ---
+    function getHydrationStatus(pct) {
+      if (pct >= 100) return { label: 'ممتاز — أتممتِ هدفك اليوم', cls: 'text-emerald bg-emerald/10 border-emerald/25' };
+      if (pct >= 75) return { label: 'جيد جداً — تبقى القليل فقط', cls: 'text-sky bg-sky/10 border-sky/25' };
+      if (pct >= 40) return { label: 'بداية جيدة — استمري في الشرب', cls: 'text-amber bg-amber/10 border-amber/25' };
+      return { label: 'تذكير لطيف: تحتاجين لمزيد من الماء اليوم', cls: 'text-rose bg-rose/10 border-rose/25' };
+    }
+
+    function renderDaily() {
+      const d = state.daily;
+      const doneSupp = d.supplements.filter(s => s.done).length;
+      const todayName = getTodayDayName();
+      const syncedBlocks = state.weekly.blocks.filter(b => b.day === todayName);
+
+      const w = state.meals.water;
+      const cupMl = w.cupMl || 250;
+      const totalMl = w.cups * cupMl;
+      const goalMl = Math.max(1, w.goal) * cupMl;
+      const waterPct = Math.min(100, Math.round((w.cups / Math.max(1, w.goal)) * 100));
+      const fillHeight = Math.round((waterPct / 100) * 68);
+      const fillY = 82 - fillHeight;
+      const hydro = getHydrationStatus(waterPct);
+
+      const gregorianDate = new Date().toLocaleDateString('ar-SA-u-ca-gregory', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-bold">اليوم</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">ترتيب هادئ وواضح ليومك</p>
+            </div>
+            <span class="text-xs px-3 py-1.5 rounded-xl bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder font-semibold">${gregorianDate}</span>
+          </div>
+
+          <!-- Interactive Water Cup -->
+          <div class="${cardCls('flex flex-col sm:flex-row items-center gap-5')}">
+            <div class="shrink-0 w-24 h-28 flex items-center justify-center">
+              <svg viewBox="0 0 80 100" class="w-full h-full">
+                <defs>
+                  <clipPath id="cup-clip">
+                    <path d="M16 14 L64 14 L57 84 Q56 90 50 90 L30 90 Q24 90 23 84 Z" />
+                  </clipPath>
+                </defs>
+                <path d="M16 14 L64 14 L57 84 Q56 90 50 90 L30 90 Q24 90 23 84 Z" fill="rgba(56,189,248,0.08)" />
+                <g clip-path="url(#cup-clip)">
+                  <rect x="0" y="${fillY}" width="80" height="${fillHeight + 14}" fill="rgba(56,189,248,0.75)" style="transition: all 0.45s cubic-bezier(.4,0,.2,1);" />
+                  <ellipse cx="40" cy="${fillY}" rx="28" ry="3.5" fill="rgba(125,211,252,0.9)" style="transition: all 0.45s cubic-bezier(.4,0,.2,1);" />
+                </g>
+                <path d="M16 14 L64 14 L57 84 Q56 90 50 90 L30 90 Q24 90 23 84 Z" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2.5" />
+                <text x="40" y="54" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="12" font-weight="700">${waterPct}%</text>
+              </svg>
+            </div>
+            <div class="flex-1 w-full space-y-2.5 text-center sm:text-right">
+              <div class="flex flex-wrap items-center justify-center sm:justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-base">شرب الماء اليوم</h3>
+                  <p class="text-xs text-slate-500">المشروب: <strong class="text-sky">${totalMl} مل</strong> (${w.cups} أكواب) من أصل ${goalMl} مل</p>
+                </div>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full border ${hydro.cls}">${hydro.label}</span>
+              </div>
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <button onclick="updateWater(-1)" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs font-bold">- 250 مل</button>
+                <button onclick="updateWater(1)" class="px-4 py-1.5 rounded-xl bg-sky text-white text-xs font-bold">+ 250 مل</button>
+                <div class="flex items-center gap-1.5 text-xs text-slate-500 sm:mr-2">
+                  <span>الهدف (أكواب):</span>
+                  <input type="number" min="1" max="20" value="${w.goal}" onchange="state.meals.water.goal=Math.max(1,Number(this.value)||8);saveState();renderApp()" class="w-14 px-2 py-1 rounded-lg bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-center font-bold outline-none" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1. Daily Tasks -->
+          <div class="${cardCls()}">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="font-bold text-base">1. المهام اليومية</h3>
+              <span class="text-xs text-slate-500">تشمل تلقائياً مهام يوم <strong>${todayName}</strong> من الجدول الأسبوعي</span>
+            </div>
+            <div class="space-y-2 mb-4">
+              ${syncedBlocks.map(b => `
+                <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-lavender/10 border border-lavender/25">
+                  <input type="checkbox" ${b.done ? 'checked' : ''} onchange="toggleWeeklyDone('${b.id}')" class="w-4 h-4 accent-lavender" />
+                  <span class="flex-1 text-sm font-medium ${b.done ? 'line-through opacity-50' : ''}">${escapeHtml(b.title)} <span class="text-xs opacity-70">(${escapeHtml(b.time)})</span></span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-lavender/20 text-lavender font-semibold">من الأسبوعي</span>
+                </div>
+              `).join('')}
+              ${d.tasks.map(t => `
+                <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-darkbg border border-slate-200/70 dark:border-darkborder">
+                  <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" class="w-4 h-4 accent-emerald" />
+                  <input value="${escapeAttr(t.text)}" onchange="editTask('${t.id}', this.value)" class="flex-1 bg-transparent text-sm outline-none ${t.done ? 'line-through opacity-50' : ''}" />
+                  <button onclick="postponeTask('${t.id}')" class="text-[11px] px-2 py-1 rounded-lg bg-amber/15 text-amber hover:bg-amber/25">تأجيل</button>
+                  <button onclick="deleteTask('${t.id}')" class="text-slate-400 hover:text-rose px-1">×</button>
+                </div>
+              `).join('')}
+            </div>
+            <div class="flex gap-2">
+              <input id="new-task-input" type="text" placeholder="أضيفي مهمة سريعة لليوم..." onkeydown="if(event.key==='Enter')addTask()" class="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm outline-none focus:border-lavender" />
+              <button onclick="addTask()" class="px-5 py-2 rounded-xl bg-lavender text-white text-sm font-semibold">إضافة</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- 2. Supplements & Vitamins -->
+            <div class="${cardCls()}">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-base">2. الفيتامينات والمكملات</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald/15 text-emerald">${doneSupp} / ${d.supplements.length}</span>
+              </div>
+              <div class="space-y-2 mb-3">
+                ${d.supplements.map(s => `
+                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-darkbg border border-slate-200/70 dark:border-darkborder">
+                    <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+                      <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleSupplement('${s.id}')" class="w-4 h-4 accent-emerald" />
+                      <div class="min-w-0 flex-1">
+                        <input value="${escapeAttr(s.name)}" onchange="editSupplement('${s.id}','name',this.value)" class="w-full bg-transparent text-sm font-medium outline-none ${s.done ? 'line-through opacity-50' : ''}" />
+                        <input value="${escapeAttr(s.time)}" onchange="editSupplement('${s.id}','time',this.value)" class="w-full bg-transparent text-[11px] text-slate-500 outline-none" />
+                      </div>
+                    </label>
+                    <button onclick="deleteSupplement('${s.id}')" class="text-slate-400 hover:text-rose px-1.5">×</button>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="flex gap-2">
+                <input id="new-supp-name" type="text" placeholder="اسم المكمل أو الفيتامين..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs outline-none" />
+                <input id="new-supp-time" type="text" placeholder="الوقت" class="w-24 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs outline-none" />
+                <button onclick="addSupplement()" class="px-3.5 py-1.5 rounded-xl bg-emerald text-white text-xs font-bold">+</button>
+              </div>
+            </div>
+
+            <!-- 3. Mood & Daily Journal (NO Sleep Tracker) -->
+            <div class="${cardCls()}">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-base">3. المزاج والمذكرات اليومية</h3>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-lavender/15 text-lavender font-bold">الطاقة: ${d.energy}/5</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5 mb-3">
+                ${MOODS.map(m => `
+                  <button onclick="state.daily.mood='${m}';saveState();renderApp()" class="px-2.5 py-1 rounded-xl text-xs font-medium border transition ${
+                    d.mood === m ? 'bg-lavender text-white border-lavender' : 'bg-slate-50 dark:bg-darkbg border-slate-200 dark:border-darkborder'
+                  }">${m}</button>
+                `).join('')}
+              </div>
+              <div class="flex items-center gap-1.5 mb-3">
+                <span class="text-xs text-slate-500 ml-1">مستوى الطاقة:</span>
+                ${[1,2,3,4,5].map(n => `
+                  <button onclick="state.daily.energy=${n};saveState();renderApp()" class="w-8 h-8 rounded-xl text-xs font-bold border transition ${
+                    d.energy >= n ? 'bg-amber text-white border-amber' : 'bg-slate-100 dark:bg-darkbg border-slate-200 dark:border-darkborder text-slate-400'
+                  }">${n}</button>
+                `).join('')}
+              </div>
+              <textarea rows="4" onchange="state.daily.journal=this.value;saveState()" placeholder="اكتبي شعورك أو ملاحظات يومك بهدوء..." class="journal-lines w-full px-3.5 py-2 rounded-xl bg-slate-50/80 dark:bg-darkbg/80 border border-slate-200 dark:border-darkborder text-sm outline-none focus:border-lavender resize-none">${escapeHtml(d.journal)}</textarea>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleSupplement(id) { const s = state.daily.supplements.find(x => x.id === id); if (s) s.done = !s.done; saveState(); renderApp(); }
+    function editSupplement(id, f, v) { const s = state.daily.supplements.find(x => x.id === id); if (s) s[f] = v; saveState(); }
+    function addSupplement() {
+      const name = document.getElementById('new-supp-name').value.trim();
+      const time = document.getElementById('new-supp-time').value.trim() || 'يومياً';
+      if (!name) return;
+      state.daily.supplements.push({ id: uid('s'), name, time, done: false });
+      saveState(); renderApp();
+    }
+    function deleteSupplement(id) { state.daily.supplements = state.daily.supplements.filter(x => x.id !== id); saveState(); renderApp(); }
+    function toggleTask(id) { const t = state.daily.tasks.find(x => x.id === id); if (t) t.done = !t.done; saveState(); renderApp(); }
+    function editTask(id, v) { const t = state.daily.tasks.find(x => x.id === id); if (t) t.text = v; saveState(); }
+    function postponeTask(id) {
+      const t = state.daily.tasks.find(x => x.id === id);
+      if (t) {
+        state.archive.unshift({ id: uid('ar'), title: 'مهمة مؤجلة', content: t.text });
+        state.daily.tasks = state.daily.tasks.filter(x => x.id !== id);
+        saveState(); renderApp(); showToast('تم نقل المهمة إلى الأرشيف المؤجل', 'amber');
+      }
+    }
+    function deleteTask(id) { state.daily.tasks = state.daily.tasks.filter(x => x.id !== id); saveState(); renderApp(); }
+    function addTask() {
+      const text = document.getElementById('new-task-input').value.trim();
+      if (!text) return;
+      state.daily.tasks.push({ id: uid('t'), text, done: false });
+      saveState(); renderApp();
+    }
+    function toggleWeeklyDone(id) { const b = state.weekly.blocks.find(x => x.id === id); if (b) b.done = !b.done; saveState(); renderApp(); }
+
+    // --- WEEKLY SCHEDULE ---
+    function renderWeekly() {
+      return `
+        <div class="space-y-4">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold">الجدول الأسبوعي</h2>
+            <p class="text-xs text-slate-500">أي مهمة تُضاف لليوم الحالي تظهر تلقائياً في صفحة «اليوم»</p>
+          </div>
+          <div class="${cardCls()}">
+            <label class="text-xs text-slate-500 block mb-1">ملاحظة الأسبوع</label>
+            <input type="text" value="${escapeAttr(state.weekly.focusNote)}" onchange="state.weekly.focusNote=this.value;saveState()" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm outline-none" />
+          </div>
+          <div class="${cardCls()}">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <select id="wk-day" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm">
+                ${WEEK_DAYS.map(d => `<option value="${d}" ${d===getTodayDayName()?'selected':''}>${d}</option>`).join('')}
+              </select>
+              <input id="wk-time" type="text" placeholder="الوقت (مثال: 16:00 - 17:30)" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+              <input id="wk-title" type="text" placeholder="العنوان..." class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+              <select id="wk-tag" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm">
+                ${Object.keys(TAG_COLORS).map(t => `<option value="${t}">${t}</option>`).join('')}
+              </select>
+              <button onclick="addWeeklyBlock()" class="px-4 py-2 rounded-xl bg-lavender text-white text-sm font-semibold">إضافة</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            ${WEEK_DAYS.map(day => {
+              const items = state.weekly.blocks.filter(b => b.day === day);
+              const isToday = day === getTodayDayName();
+              return `
+                <div class="${cardCls('p-3.5 ' + (isToday ? 'ring-2 ring-lavender/50' : ''))}">
+                  <div class="flex items-center justify-between mb-2.5 pb-1.5 border-b border-slate-200 dark:border-darkborder">
+                    <h3 class="font-bold text-sm">${day}</h3>
+                    ${isToday ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-lavender/15 text-lavender font-bold">اليوم</span>' : ''}
+                  </div>
+                  <div class="space-y-2">
+                    ${items.length ? items.map(b => `
+                      <div class="p-2.5 rounded-xl border text-xs ${TAG_COLORS[b.tag] || ''}">
+                        <div class="flex justify-between items-start gap-1">
+                          <label class="flex items-center gap-1.5 cursor-pointer font-bold">
+                            <input type="checkbox" ${b.done?'checked':''} onchange="toggleWeeklyDone('${b.id}')" class="accent-lavender" />
+                            <span class="${b.done?'line-through opacity-60':''}">${escapeHtml(b.title)}</span>
+                          </label>
+                          <button onclick="deleteWeeklyBlock('${b.id}')" class="opacity-60 hover:opacity-100">×</button>
+                        </div>
+                        <div class="mt-1 opacity-80 flex justify-between"><span>${escapeHtml(b.time)}</span><span>${b.tag}</span></div>
+                      </div>
+                    `).join('') : `<p class="text-xs text-slate-400">لا توجد مواعيد</p>`}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function addWeeklyBlock() {
+      const day = document.getElementById('wk-day').value;
+      const time = document.getElementById('wk-time').value.trim() || 'مرن';
+      const title = document.getElementById('wk-title').value.trim();
+      const tag = document.getElementById('wk-tag').value;
+      if (!title) return;
+      state.weekly.blocks.push({ id: uid('w'), day, time, title, tag, done: false });
+      saveState(); renderApp();
+      showToast(day === getTodayDayName() ? 'تمت الإضافة ومزامنتها مع مهام اليوم' : 'تمت الإضافة للجدول الأسبوعي');
+    }
+    function deleteWeeklyBlock(id) { state.weekly.blocks = state.weekly.blocks.filter(b => b.id !== id); saveState(); renderApp(); }
+
+    // --- MILESTONES (Up to 3 Pinned in Top Bar with custom colors) ---
+    function renderMilestones() {
+      return `
+        <div class="space-y-4">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold">المواعيد المهمة</h2>
+            <p class="text-xs text-slate-500">يمكنك تثبيت حتى 3 تواريخ ميلادية في الشريط العلوي مع اختيار اللون المفضل لكل موعد</p>
+          </div>
+          <div class="${cardCls()}">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <input id="ms-title" type="text" placeholder="اسم الموعد أو المناسبة..." class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+              <input id="ms-date" type="datetime-local" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+              <div class="flex gap-2">
+                <input id="ms-color" type="color" value="#9082f6" class="w-11 h-10 rounded-xl bg-transparent border border-slate-200 dark:border-darkborder cursor-pointer" />
+                <button onclick="addMilestone()" class="flex-1 px-4 py-2 rounded-xl bg-lavender text-white text-sm font-semibold">إضافة</button>
+              </div>
+            </div>
+          </div>
+          <div class="space-y-2.5">
+            ${state.milestones.map(m => `
+              <div class="${cardCls('flex flex-wrap items-center justify-between gap-3')}">
+                <div class="flex items-center gap-3 flex-1 min-w-[200px]">
+                  <input type="color" value="${m.color || '#9082f6'}" onchange="editMilestone('${m.id}','color',this.value)" class="w-9 h-9 rounded-xl bg-transparent border border-slate-200 dark:border-darkborder cursor-pointer shrink-0" />
+                  <div class="flex-1 min-w-0">
+                    <input value="${escapeAttr(m.title)}" onchange="editMilestone('${m.id}','title',this.value)" class="w-full bg-transparent font-bold text-sm outline-none" />
+                    <input type="datetime-local" value="${m.date}" onchange="editMilestone('${m.id}','date',this.value)" class="bg-transparent text-xs text-slate-500 outline-none mt-1" />
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="pinMilestone('${m.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${m.pinned ? 'bg-lavender text-white' : 'bg-slate-100 dark:bg-darkborder'}">${m.pinned ? 'مثبت في الأعلى' : 'تثبيت في الأعلى'}</button>
+                  <button onclick="deleteMilestone('${m.id}')" class="p-2 rounded-xl text-rose hover:bg-rose/10 text-xs">×</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function addMilestone() {
+      const title = document.getElementById('ms-title').value.trim();
+      const date = document.getElementById('ms-date').value;
+      const color = document.getElementById('ms-color').value || '#9082f6';
+      if (!title || !date) return;
+      const pinnedCount = state.milestones.filter(m => m.pinned).length;
+      state.milestones.unshift({ id: uid('ms'), title, date, color, pinned: pinnedCount < 3 });
+      saveState(); updateCountdownDisplay(); renderApp();
+    }
+    function editMilestone(id, f, v) { const m = state.milestones.find(x => x.id === id); if (m) m[f] = v; saveState(); updateCountdownDisplay(); }
+    function pinMilestone(id) {
+      const m = state.milestones.find(x => x.id === id);
+      if (!m) return;
+      if (m.pinned) m.pinned = false;
+      else {
+        if (state.milestones.filter(x => x.pinned).length >= 3) { showToast('يمكن تثبيت 3 مواعيد كحد أقصى في الشريط العلوي', 'amber'); return; }
+        m.pinned = true;
+      }
+      saveState(); updateCountdownDisplay(); renderApp();
+    }
+    function deleteMilestone(id) { state.milestones = state.milestones.filter(m => m.id !== id); saveState(); updateCountdownDisplay(); renderApp(); }
+
+    // --- WHITEBOARD VISION BOARD ---
+    function renderVisionBoard() {
+      const tags = ['الكل', 'الأحلام', 'النفس والصحة', 'الدراسة', 'المال', 'عام'];
+      const items = state.visionFilter === 'الكل' ? state.visionItems : state.visionItems.filter(v => v.tag === state.visionFilter);
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-bold">لوحة الرؤية (اللوحة البيضاء)</h2>
+              <p class="text-xs text-slate-500">اسحبي الصور والملاحظات ورتبيها بحرية على اللوحة البيضاء</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <label class="px-3.5 py-2 rounded-xl bg-lavender text-white text-xs font-semibold cursor-pointer">
+                رفع صورة
+                <input type="file" accept="image/*" onchange="addWbImage(event)" class="hidden" />
+              </label>
+              <button onclick="addWbNote()" class="px-3.5 py-2 rounded-xl bg-amber text-white text-xs font-semibold">إضافة ملاحظة</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${tags.map(t => `<button onclick="state.visionFilter='${t}';renderApp()" class="px-3 py-1 rounded-full text-xs font-medium ${state.visionFilter===t?'bg-lavender text-white':'bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder'}">${t}</button>`).join('')}
+          </div>
+          <div id="whiteboard" class="whiteboard-canvas relative w-full h-[560px] sm:h-[620px] rounded-3xl border-2 border-slate-300 shadow-inner overflow-hidden">
+            ${items.map(it => it.type === 'image' ? `
+              <div class="wb-item rounded-xl overflow-hidden bg-white p-1.5 border border-slate-200 shadow-md" data-id="${it.id}" style="left:${it.x}px; top:${it.y}px; width:${it.w||220}px;">
+                <img src="${it.src}" class="w-full h-auto rounded-lg pointer-events-none" />
+                <div class="flex items-center justify-between gap-1 pt-1.5 px-1 text-[10px] text-slate-600">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100">${escapeHtml(it.tag || 'عام')}</span>
+                  <div class="flex gap-1">
+                    <button onclick="resizeWbItem('${it.id}', 30)" class="px-1.5 rounded bg-slate-100 font-bold">+</button>
+                    <button onclick="resizeWbItem('${it.id}', -30)" class="px-1.5 rounded bg-slate-100 font-bold">-</button>
+                    <button onclick="deleteWbItem('${it.id}')" class="px-1.5 rounded bg-rose-100 text-rose-600">×</button>
+                  </div>
+                </div>
+              </div>` : `
+              <div class="wb-item rounded-xl p-3 border border-black/10 shadow-md" data-id="${it.id}" style="left:${it.x}px; top:${it.y}px; width:${it.w||210}px; background:${it.bg||'#fef08a'}; color:#1f2937;">
+                <div class="flex items-center justify-between mb-1.5 text-[10px] opacity-70">
+                  <span>${escapeHtml(it.tag || 'ملاحظة')}</span>
+                  <button onclick="deleteWbItem('${it.id}')" class="hover:text-rose-600 font-bold">×</button>
+                </div>
+                <textarea rows="3" onchange="editWbNote('${it.id}', this.value)" class="w-full bg-transparent text-xs font-semibold outline-none resize-none leading-relaxed">${escapeHtml(it.text)}</textarea>
+              </div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+    async function addWbImage(e) {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const src = await compressImage(f, 700, 0.72);
+        state.visionItems.push({ id: uid('vb'), type: 'image', src, x: 40 + Math.random()*120, y: 40 + Math.random()*120, w: 220, tag: 'الأحلام' });
+        saveState(); renderApp(); showToast('تمت إضافة الصورة للوحة');
+      } catch (err) { showToast('تعذر تحميل الصورة', 'rose'); }
+    }
+    function addWbNote() {
+      const colors = ['#fef08a', '#e9d5ff', '#bae6fd', '#bbf7d0', '#fecdd3'];
+      state.visionItems.push({ id: uid('vb'), type: 'note', x: 50 + Math.random()*150, y: 50 + Math.random()*150, w: 210, bg: colors[Math.floor(Math.random()*colors.length)], text: 'اكتبي نيتك أو حلمك هنا', tag: 'الأحلام' });
+      saveState(); renderApp();
+    }
+    function editWbNote(id, v) { const it = state.visionItems.find(x => x.id === id); if (it) it.text = v; saveState(); }
+    function resizeWbItem(id, d) { const it = state.visionItems.find(x => x.id === id); if (it) it.w = Math.max(120, Math.min(480, (it.w||220)+d)); saveState(); renderApp(); }
+    function deleteWbItem(id) { state.visionItems = state.visionItems.filter(x => x.id !== id); saveState(); renderApp(); }
+    function initWhiteboardDrag() {
+      const board = document.getElementById('whiteboard'); if (!board) return;
+      board.querySelectorAll('.wb-item').forEach(el => {
+        const id = el.dataset.id; let drag = false, sx = 0, sy = 0, ox = 0, oy = 0;
+        el.addEventListener('pointerdown', e => {
+          if (['TEXTAREA','BUTTON','INPUT'].includes(e.target.tagName)) return;
+          drag = true; el.setPointerCapture(e.pointerId); sx = e.clientX; sy = e.clientY;
+          ox = parseFloat(el.style.left)||0; oy = parseFloat(el.style.top)||0;
+        });
+        el.addEventListener('pointermove', e => {
+          if (!drag) return;
+          el.style.left = Math.max(0, Math.min(board.clientWidth - el.offsetWidth, ox + (e.clientX - sx))) + 'px';
+          el.style.top = Math.max(0, Math.min(board.clientHeight - el.offsetHeight, oy + (e.clientY - sy))) + 'px';
+        });
+        el.addEventListener('pointerup', () => {
+          if (!drag) return; drag = false;
+          const it = state.visionItems.find(x => x.id === id);
+          if (it) { it.x = parseFloat(el.style.left); it.y = parseFloat(el.style.top); saveState(); }
+        });
+      });
+    }
+
+    // --- DAILY PHOTOS ---
+    function renderDailyPhotos() {
+      return `
+        <div class="space-y-4">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold">صوري اليومية</h2>
+            <p class="text-xs text-slate-500">ذكريات اختيارية بالتاريخ الميلادي</p>
+          </div>
+          <div class="${cardCls()}">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input id="dp-date" type="date" value="${new Date().toISOString().slice(0,10)}" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+              <input id="dp-caption" type="text" placeholder="تعليق قصير..." class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+              <label class="flex items-center justify-center px-4 py-2 rounded-xl bg-rose text-white text-sm font-semibold cursor-pointer">
+                اختيار صورة وحفظها
+                <input type="file" accept="image/*" onchange="addDailyPhoto(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${state.dailyPhotos.length ? state.dailyPhotos.map(p => `
+              <div class="${cardCls('p-3 space-y-2')}">
+                <img src="${p.src}" class="w-full h-56 object-cover rounded-xl" />
+                <div class="flex items-center justify-between text-xs text-slate-500"><span>${escapeHtml(p.date)}</span><button onclick="deleteDailyPhoto('${p.id}')" class="text-rose">حذف</button></div>
+                <p class="text-sm font-medium">${escapeHtml(p.caption)}</p>
+              </div>`).join('') : `<div class="${cardCls('sm:col-span-2 lg:col-span-3 text-center py-10 text-slate-400 text-sm')}">لا توجد صور بعد</div>`}
+          </div>
+        </div>
+      `;
+    }
+    async function addDailyPhoto(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const date = document.getElementById('dp-date').value || new Date().toISOString().slice(0,10);
+      const caption = document.getElementById('dp-caption').value.trim() || 'ذكرى جميلة';
+      try {
+        const src = await compressImage(f, 700, 0.72);
+        state.dailyPhotos.unshift({ id: uid('dp'), date, caption, src });
+        saveState(); renderApp(); showToast('تم حفظ الصورة');
+      } catch (err) { showToast('تعذر حفظ الصورة', 'rose'); }
+    }
+    function deleteDailyPhoto(id) { state.dailyPhotos = state.dailyPhotos.filter(p => p.id !== id); saveState(); renderApp(); }
+
+    // --- GOALS 2027 (Only the 5 exact goals) ---
+    function renderGoals() {
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl sm:text-2xl font-bold">أهداف 2027</h2>
+          <div class="${cardCls()}">
+            <div class="flex gap-2">
+              <input id="goal-title" type="text" placeholder="إضافة هدف جديد..." class="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+              <button onclick="addGoal()" class="px-4 py-2 rounded-xl bg-lavender text-white text-sm font-semibold">إضافة</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${state.goals.map(g => {
+              const done = g.subtasks.filter(s => s.done).length;
+              const pct = g.subtasks.length ? Math.round((done / g.subtasks.length) * 100) : 0;
+              return `
+                <div class="${cardCls()}">
+                  <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="flex-1">
+                      <input value="${escapeAttr(g.title)}" onchange="editGoal('${g.id}','title',this.value)" class="w-full bg-transparent font-bold text-base outline-none" />
+                      <input value="${escapeAttr(g.target||'')}" onchange="editGoal('${g.id}','target',this.value)" placeholder="النية أو الوصف..." class="w-full bg-transparent text-xs text-slate-500 outline-none mt-0.5" />
+                    </div>
+                    <div class="flex items-center gap-2"><span class="text-sm font-bold text-lavender">${pct}%</span><button onclick="deleteGoal('${g.id}')" class="text-slate-400 hover:text-rose">×</button></div>
+                  </div>
+                  <div class="h-2 rounded-full bg-slate-100 dark:bg-darkbg overflow-hidden mb-3"><div class="h-full bg-lavender transition-all" style="width:${pct}%"></div></div>
+                  <div class="space-y-1.5 mb-3">
+                    ${g.subtasks.map(st => `
+                      <div class="flex items-center gap-2 text-sm">
+                        <input type="checkbox" ${st.done?'checked':''} onchange="toggleGoalSub('${g.id}','${st.id}')" class="accent-lavender" />
+                        <span class="flex-1 ${st.done?'line-through opacity-50':''}">${escapeHtml(st.text)}</span>
+                        <button onclick="deleteGoalSub('${g.id}','${st.id}')" class="text-slate-400 hover:text-rose text-xs">×</button>
+                      </div>`).join('')}
+                  </div>
+                  <div class="flex gap-2">
+                    <input id="sub-${g.id}" type="text" placeholder="خطوة صغيرة..." onkeydown="if(event.key==='Enter')addGoalSub('${g.id}')" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs" />
+                    <button onclick="addGoalSub('${g.id}')" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-darkborder text-xs font-bold">+</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function addGoal() { const title = document.getElementById('goal-title').value.trim(); if (!title) return; state.goals.push({ id: uid('g'), title, target: '', subtasks: [] }); saveState(); renderApp(); }
+    function editGoal(id, f, v) { const g = state.goals.find(x => x.id === id); if (g) g[f] = v; saveState(); }
+    function deleteGoal(id) { state.goals = state.goals.filter(g => g.id !== id); saveState(); renderApp(); }
+    function addGoalSub(gid) { const inp = document.getElementById('sub-' + gid); const text = inp.value.trim(); if (!text) return; state.goals.find(x => x.id === gid)?.subtasks.push({ id: uid('gs'), text, done: false }); saveState(); renderApp(); }
+    function toggleGoalSub(gid, sid) { const s = state.goals.find(x => x.id === gid)?.subtasks.find(x => x.id === sid); if (s) s.done = !s.done; saveState(); renderApp(); }
+    function deleteGoalSub(gid, sid) { const g = state.goals.find(x => x.id === gid); if (g) g.subtasks = g.subtasks.filter(s => s.id !== sid); saveState(); renderApp(); }
+
+    // --- LIFE WHEEL ---
+    function renderLifeWheel() {
+      const items = state.lifeWheel;
+      const avg = items.length ? (items.reduce((a, b) => a + b.value, 0) / items.length).toFixed(1) : '0';
+      const cx = 140, cy = 140, r = 92, n = Math.max(3, items.length);
+      const pts = items.map((it, i) => {
+        const ang = (Math.PI * 2 * i) / items.length - Math.PI / 2;
+        const rad = (it.value / 10) * r;
+        return `${cx + rad * Math.cos(ang)},${cy + rad * Math.sin(ang)}`;
+      }).join(' ');
+      const rings = [0.25, 0.5, 0.75, 1].map(f => {
+        const p = Array.from({ length: n }).map((_, i) => {
+          const ang = (Math.PI * 2 * i) / n - Math.PI / 2;
+          return `${cx + r * f * Math.cos(ang)},${cy + r * f * Math.sin(ang)}`;
+        }).join(' ');
+        return `<polygon points="${p}" fill="none" stroke="currentColor" stroke-opacity="0.15" />`;
+      }).join('');
+      const labels = items.map((it, i) => {
+        const ang = (Math.PI * 2 * i) / items.length - Math.PI / 2;
+        return `<text x="${cx + (r + 24) * Math.cos(ang)}" y="${cy + (r + 22) * Math.sin(ang)}" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="10">${escapeHtml(it.name)}</text>`;
+      }).join('');
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h2 class="text-xl sm:text-2xl font-bold">عجلة الحياة</h2>
+            <span class="px-3 py-1 rounded-full bg-lavender/15 text-lavender font-bold text-sm">التوازن: ${avg} / 10</span>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+            <div class="${cardCls('flex items-center justify-center')}">
+              <svg viewBox="0 0 280 280" class="w-full max-w-[320px] text-slate-600 dark:text-slate-300">
+                ${rings}
+                ${items.length >= 3 ? `<polygon points="${pts}" fill="rgba(144,130,246,0.3)" stroke="#9082f6" stroke-width="2" />` : ''}
+                ${labels}
+              </svg>
+            </div>
+            <div class="${cardCls('space-y-3')}">
+              ${items.map((it, i) => `
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2">
+                    <input value="${escapeAttr(it.name)}" onchange="state.lifeWheel[${i}].name=this.value;saveState();renderApp()" class="flex-1 bg-transparent text-xs font-bold outline-none" />
+                    <span class="text-xs font-bold text-lavender">${it.value}</span>
+                    <button onclick="deleteWheelAxis('${it.id}')" class="text-slate-400 hover:text-rose text-xs">×</button>
+                  </div>
+                  <input type="range" min="1" max="10" value="${it.value}" oninput="state.lifeWheel[${i}].value=Number(this.value);saveState();renderApp()" class="w-full accent-lavender" />
+                </div>`).join('')}
+              <div class="flex gap-2 pt-2 border-t border-slate-200 dark:border-darkborder">
+                <input id="new-axis-name" type="text" placeholder="اسم محور جديد..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs" />
+                <button onclick="addWheelAxis()" class="px-3.5 py-1.5 rounded-xl bg-lavender text-white text-xs font-semibold">إضافة</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function addWheelAxis() { const name = document.getElementById('new-axis-name').value.trim(); if (!name) return; state.lifeWheel.push({ id: uid('lw'), name, value: 5 }); saveState(); renderApp(); }
+    function deleteWheelAxis(id) { state.lifeWheel = state.lifeWheel.filter(x => x.id !== id); saveState(); renderApp(); }
+
+    // --- YEAR REVIEW ---
+    function renderYearReview() {
+      const cells = [];
+      const start = new Date(2027, 0, 1);
+      for (let i = 0; i < 182; i++) {
+        const dt = new Date(start); dt.setDate(start.getDate() + i);
+        const key = dt.toISOString().slice(0, 10);
+        const lvl = state.yearReview.heatmap[key] || 0;
+        const cls = ['bg-slate-200 dark:bg-darkborder', 'bg-lavender/35', 'bg-lavender/65', 'bg-lavender'][lvl];
+        cells.push(`<div onclick="cycleHeatmap('${key}')" title="${key}" class="heatmap-cell ${cls}"></div>`);
+      }
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl sm:text-2xl font-bold">سنتي 2027</h2>
+          <div class="${cardCls()}">
+            <h3 class="font-semibold text-sm mb-3">خريطة الالتزام (اضغطي على أي يوم لتغيير المستوى)</h3>
+            <div class="flex flex-wrap gap-1">${cells.join('')}</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${state.yearReview.highlights.map((h, i) => `
+              <div class="${cardCls('p-3.5')}">
+                <div class="text-xs font-bold text-lavender mb-1.5">${h.month}</div>
+                <textarea rows="2" placeholder="أبرز لحظة..." onchange="state.yearReview.highlights[${i}].text=this.value;saveState()" class="w-full bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder rounded-xl p-2 text-xs outline-none resize-none">${escapeHtml(h.text)}</textarea>
+              </div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function cycleHeatmap(key) { state.yearReview.heatmap[key] = ((state.yearReview.heatmap[key] || 0) + 1) % 4; saveState(); renderApp(); }
+
+    // --- LIBRARY ---
+    function renderLibrary() {
+      const cur = state.library.current;
+      const pct = cur.total ? Math.min(100, Math.round((cur.read / cur.total) * 100)) : 0;
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl sm:text-2xl font-bold">المكتبة وملاحظاتي</h2>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="${cardCls()}">
+              <div class="text-xs text-lavender font-semibold mb-1">الكتاب الحالي</div>
+              <input value="${escapeAttr(cur.title)}" onchange="state.library.current.title=this.value;saveState()" class="w-full text-lg font-bold bg-transparent outline-none mb-2" />
+              <div class="flex items-center justify-between text-xs mb-2"><span>${cur.read} / ${cur.total} صفحة</span><span class="font-bold text-emerald">${pct}%</span></div>
+              <div class="h-3 rounded-full bg-slate-100 dark:bg-darkbg overflow-hidden mb-4"><div class="h-full bg-emerald transition-all" style="width:${pct}%"></div></div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="addPages(10)" class="px-3.5 py-2 rounded-xl bg-emerald text-white text-xs font-semibold">+10 صفحات</button>
+                <button onclick="addPages(25)" class="px-3.5 py-2 rounded-xl bg-lavender text-white text-xs font-semibold">+25 صفحة</button>
+                <button onclick="openBookNotes('current')" class="px-3.5 py-2 rounded-xl bg-sky/15 text-sky text-xs font-semibold">ملاحظاتي عن الكتاب</button>
+                <button onclick="finishCurrentBook()" class="px-3.5 py-2 rounded-xl bg-amber text-white text-xs font-semibold">إكمال</button>
+              </div>
+            </div>
+            <div class="${cardCls()}">
+              <h3 class="font-semibold mb-3">سجل الكتب المنجزة</h3>
+              <div class="space-y-2">
+                ${state.library.completed.map(b => `
+                  <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-darkbg text-sm">
+                    <span class="font-medium">${escapeHtml(b.title)} <span class="text-xs text-slate-400">(${b.year})</span></span>
+                    <div class="flex gap-1.5">
+                      <button onclick="openBookNotes('${b.id}')" class="px-2.5 py-1 rounded-lg bg-sky/15 text-sky text-xs font-semibold">ملاحظاتي</button>
+                      <button onclick="deleteCompletedBook('${b.id}')" class="text-slate-400 hover:text-rose px-1">×</button>
+                    </div>
+                  </div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function addPages(n) { state.library.current.read = Math.min(state.library.current.total, state.library.current.read + n); saveState(); renderApp(); }
+    function finishCurrentBook() {
+      state.library.completed.unshift({ id: uid('b'), title: state.library.current.title, year: '2027', notes: state.library.current.notes || '' });
+      state.library.current.read = 0; state.library.current.notes = '';
+      saveState(); renderApp(); showToast('تمت إضافة الكتاب إلى سجل المنجزات');
+    }
+    function deleteCompletedBook(id) { state.library.completed = state.library.completed.filter(b => b.id !== id); saveState(); renderApp(); }
+    function openBookNotes(target) {
+      activeBookNoteTarget = target;
+      const book = target === 'current' ? state.library.current : state.library.completed.find(b => b.id === target);
+      if (!book) return;
+      document.getElementById('bn-title').textContent = 'ملاحظاتي عن: ' + book.title;
+      document.getElementById('bn-textarea').value = book.notes || '';
+      const m = document.getElementById('book-notes-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function saveBookNotes() {
+      const val = document.getElementById('bn-textarea').value;
+      const book = activeBookNoteTarget === 'current' ? state.library.current : state.library.completed.find(b => b.id === activeBookNoteTarget);
+      if (book) book.notes = val;
+      saveState(); closeModal('book-notes-modal'); showToast('تم حفظ ملاحظات الكتاب');
+    }
+
+    // --- HABITS ---
+    function renderHabits() {
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl sm:text-2xl font-bold">العادات (30 يوماً)</h2>
+          <div class="${cardCls()}"><div class="flex gap-2">
+            <input id="new-habit" type="text" placeholder="أضيفي عادة جديدة..." class="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+            <button onclick="addHabit()" class="px-4 py-2 rounded-xl bg-emerald text-white text-sm font-semibold">إضافة</button>
+          </div></div>
+          <div class="space-y-3">
+            ${state.habits.map(h => {
+              const count = h.days.filter(Boolean).length;
+              return `
+                <div class="${cardCls()}">
+                  <div class="flex items-center justify-between gap-2 mb-3">
+                    <input value="${escapeAttr(h.name)}" onchange="editHabitName('${h.id}', this.value)" class="flex-1 bg-transparent font-bold outline-none" />
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald/15 text-emerald text-xs font-bold">${count} / 30</span>
+                    <button onclick="deleteHabit('${h.id}')" class="text-slate-400 hover:text-rose">×</button>
+                  </div>
+                  <div class="grid grid-cols-10 sm:grid-cols-15 gap-1.5">
+                    ${h.days.map((done, di) => `<button onclick="toggleHabitDay('${h.id}', ${di})" class="aspect-square rounded-lg text-[10px] font-medium ${done ? 'bg-emerald text-white' : 'bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-slate-400'}">${di+1}</button>`).join('')}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function addHabit() { const name = document.getElementById('new-habit').value.trim(); if (!name) return; state.habits.unshift({ id: uid('h'), name, days: Array(30).fill(false) }); saveState(); renderApp(); }
+    function editHabitName(id, val) { const h = state.habits.find(x => x.id === id); if (h) h.name = val; saveState(); }
+    function deleteHabit(id) { state.habits = state.habits.filter(h => h.id !== id); saveState(); renderApp(); }
+    function toggleHabitDay(hid, di) { const h = state.habits.find(x => x.id === hid); if (h) h.days[di] = !h.days[di]; saveState(); renderApp(); }
+
+    // --- WORKOUTS ---
+    function renderWorkouts() {
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl sm:text-2xl font-bold">التمارين المنزلية</h2>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            ${state.workouts.map(w => `
+              <div class="${cardCls()}">
+                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200 dark:border-darkborder">
+                  <input value="${escapeAttr(w.day)}" onchange="editWorkoutDay('${w.id}', this.value)" class="flex-1 bg-transparent font-bold text-sm outline-none" />
+                  <button onclick="toggleWorkoutDone('${w.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${w.completed ? 'bg-emerald text-white' : 'bg-slate-100 dark:bg-darkborder'}">${w.completed ? 'مكتمل' : 'إتمام'}</button>
+                </div>
+                <div class="space-y-2 mb-3">
+                  ${w.exercises.map(ex => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-darkbg border border-slate-200/70 dark:border-darkborder text-xs space-y-1.5">
+                      <div class="flex justify-between gap-1">
+                        <input value="${escapeAttr(ex.name)}" onchange="editEx('${w.id}','${ex.id}','name',this.value)" class="flex-1 bg-transparent font-semibold outline-none" />
+                        <button onclick="deleteExercise('${w.id}','${ex.id}')" class="text-slate-400 hover:text-rose">×</button>
+                      </div>
+                      <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+                        <input value="${escapeAttr(ex.sets)}" onchange="editEx('${w.id}','${ex.id}','sets',this.value)" placeholder="جولات" class="px-2 py-1 rounded bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder" />
+                        <input value="${escapeAttr(ex.reps)}" onchange="editEx('${w.id}','${ex.id}','reps',this.value)" placeholder="تكرار" class="px-2 py-1 rounded bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder" />
+                        <input value="${escapeAttr(ex.weight)}" onchange="editEx('${w.id}','${ex.id}','weight',this.value)" placeholder="الوزن" class="px-2 py-1 rounded bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder" />
+                      </div>
+                    </div>`).join('')}
+                </div>
+                <div class="flex gap-1.5">
+                  <input id="ex-${w.id}" type="text" placeholder="تمرين جديد..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs" />
+                  <button onclick="addExercise('${w.id}')" class="px-3 py-1.5 rounded-lg bg-lavender text-white text-xs">+</button>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function editWorkoutDay(id, v) { const w = state.workouts.find(x => x.id === id); if (w) w.day = v; saveState(); }
+    function toggleWorkoutDone(id) { const w = state.workouts.find(x => x.id === id); if (w) w.completed = !w.completed; saveState(); renderApp(); }
+    function editEx(wid, eid, f, v) { const ex = state.workouts.find(x => x.id === wid)?.exercises.find(e => e.id === eid); if (ex) ex[f] = v; saveState(); }
+    function addExercise(wid) { const name = document.getElementById('ex-' + wid).value.trim(); if (!name) return; state.workouts.find(x => x.id === wid)?.exercises.push({ id: uid('e'), name, sets: '3', reps: '12', weight: '0 كجم' }); saveState(); renderApp(); }
+    function deleteExercise(wid, eid) { const w = state.workouts.find(x => x.id === wid); if (w) w.exercises = w.exercises.filter(e => e.id !== eid); saveState(); renderApp(); }
+
+    // --- MEALS, FASTING & WATER ---
+    function renderMeals() {
+      const m = state.meals;
+      const waterPct = Math.min(100, Math.round((m.water.cups / Math.max(1, m.water.goal)) * 100));
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl sm:text-2xl font-bold">الوجبات والصيام والماء</h2>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="${cardCls('text-center')}">
+              <h3 class="font-semibold mb-2">مؤقت الصيام المتقطع (14 ساعة)</h3>
+              <div id="fasting-display" class="text-3xl font-bold tabular-nums text-lavender my-3">14:00:00</div>
+              <div id="fasting-sub" class="text-xs text-slate-500 mb-4">جاهز للبدء</div>
+              <div class="flex justify-center gap-2">
+                <button onclick="startFasting()" class="px-4 py-2 rounded-xl bg-emerald text-white text-sm font-medium">بدء</button>
+                <button onclick="stopFasting()" class="px-4 py-2 rounded-xl bg-amber text-white text-sm font-medium">إيقاف</button>
+                <button onclick="resetFasting()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-darkborder text-sm font-medium">تصفير</button>
+              </div>
+            </div>
+            <div class="${cardCls()}">
+              <div class="flex justify-between items-center mb-3"><h3 class="font-semibold">متتبع الماء</h3><span class="text-sm font-bold text-sky">${m.water.cups} / ${m.water.goal} أكواب</span></div>
+              <div class="h-3 rounded-full bg-slate-100 dark:bg-darkbg overflow-hidden mb-4"><div class="h-full bg-sky transition-all" style="width:${waterPct}%"></div></div>
+              <div class="flex items-center justify-center gap-3">
+                <button onclick="updateWater(-1)" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-darkborder text-lg font-bold">-</button>
+                <button onclick="updateWater(1)" class="w-10 h-10 rounded-xl bg-sky text-white text-lg font-bold">+</button>
+              </div>
+            </div>
+            <div class="${cardCls()}">
+              <h3 class="font-semibold mb-3">جدول الوجبات الأسبوعي</h3>
+              <div class="space-y-2 text-xs">
+                ${m.plan.map((p, i) => `
+                  <div class="flex items-center gap-2">
+                    <span class="w-16 font-semibold text-lavender">${p.day}</span>
+                    <input value="${escapeAttr(p.meal)}" onchange="state.meals.plan[${i}].meal=this.value;saveState()" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder" />
+                  </div>`).join('')}
+              </div>
+            </div>
+            <div class="${cardCls()}">
+              <h3 class="font-semibold mb-3">قائمة المشتريات</h3>
+              <div class="space-y-1.5 mb-3">
+                ${m.shopping.map(sh => `
+                  <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-darkbg text-sm">
+                    <label class="flex items-center gap-2 cursor-pointer flex-1">
+                      <input type="checkbox" ${sh.done?'checked':''} onchange="toggleShop('${sh.id}')" class="accent-emerald" />
+                      <input value="${escapeAttr(sh.text)}" onchange="editShop('${sh.id}', this.value)" class="flex-1 bg-transparent outline-none ${sh.done?'line-through opacity-50':''}" />
+                    </label>
+                    <button onclick="deleteShop('${sh.id}')" class="text-slate-400 hover:text-rose text-xs">×</button>
+                  </div>`).join('')}
+              </div>
+              <div class="flex gap-2">
+                <input id="new-shop" type="text" placeholder="إضافة غرض..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs" />
+                <button onclick="addShop()" class="px-3.5 py-1.5 rounded-xl bg-emerald text-white text-xs">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function updateFastingUI() {
+      const f = state.meals.fasting;
+      const disp = document.getElementById('fasting-display');
+      const sub = document.getElementById('fasting-sub');
+      if (!disp || !sub) return;
+      if (!f.running || !f.startTime) { disp.textContent = `${String(f.targetHours).padStart(2,'0')}:00:00`; sub.textContent = 'جاهز للبدء'; return; }
+      const rem = Math.max(0, f.targetHours * 3600000 - (Date.now() - f.startTime));
+      disp.textContent = `${String(Math.floor(rem/3600000)).padStart(2,'0')}:${String(Math.floor((rem%3600000)/60000)).padStart(2,'0')}:${String(Math.floor((rem%60000)/1000)).padStart(2,'0')}`;
+      sub.textContent = rem === 0 ? 'اكتملت نافذة الصيام' : 'المتبقي لإنهاء الصيام';
+    }
+    function startFasting() { state.meals.fasting.startTime = Date.now(); state.meals.fasting.running = true; saveState(); updateFastingUI(); }
+    function stopFasting() { state.meals.fasting.running = false; saveState(); updateFastingUI(); }
+    function resetFasting() { state.meals.fasting.running = false; state.meals.fasting.startTime = null; saveState(); updateFastingUI(); }
+    function updateWater(delta) { state.meals.water.cups = Math.max(0, state.meals.water.cups + delta); saveState(); renderApp(); }
+    function toggleShop(id) { const s = state.meals.shopping.find(x => x.id === id); if (s) s.done = !s.done; saveState(); renderApp(); }
+    function editShop(id, v) { const s = state.meals.shopping.find(x => x.id === id); if (s) s.text = v; saveState(); }
+    function deleteShop(id) { state.meals.shopping = state.meals.shopping.filter(x => x.id !== id); saveState(); renderApp(); }
+    function addShop() { const text = document.getElementById('new-shop').value.trim(); if (!text) return; state.meals.shopping.push({ id: uid('sh'), text, done: false }); saveState(); renderApp(); }
+
+    // --- SKINCARE ---
+    function renderSkincare() {
+      const sk = state.skincare;
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl sm:text-2xl font-bold">روتين العناية</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${['am', 'pm'].map(period => `
+              <div class="${cardCls()}">
+                <h3 class="font-semibold mb-3 ${period==='am'?'text-amber':'text-lavender'}">${period==='am'?'صباحي (AM)':'مسائي (PM)'}</h3>
+                <div class="space-y-2 mb-3">
+                  ${sk[period].map(item => `
+                    <div class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-darkbg">
+                      <input type="checkbox" ${item.done?'checked':''} onchange="toggleSkin('${period}','${item.id}')" class="accent-lavender" />
+                      <input value="${escapeAttr(item.name)}" onchange="editSkin('${period}','${item.id}',this.value)" class="flex-1 bg-transparent text-sm outline-none ${item.done?'line-through opacity-50':''}" />
+                      <button onclick="deleteSkin('${period}','${item.id}')" class="text-slate-400 hover:text-rose text-xs">×</button>
+                    </div>`).join('')}
+                </div>
+                <div class="flex gap-2">
+                  <input id="new-skin-${period}" type="text" placeholder="إضافة خطوة..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-xs" />
+                  <button onclick="addSkin('${period}')" class="px-3 py-1.5 rounded-xl bg-lavender text-white text-xs">+</button>
+                </div>
+              </div>`).join('')}
+          </div>
+          <div class="${cardCls()}">
+            <h3 class="font-semibold mb-3">الجدول الأسبوعي (قابل للتعديل)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+              ${sk.schedule.map((row, i) => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-darkbg border border-slate-200/70 dark:border-darkborder">
+                  <div class="font-bold text-lavender mb-1">${row.day}</div>
+                  <input value="${escapeAttr(row.active)}" onchange="state.skincare.schedule[${i}].active=this.value;saveState()" class="w-full bg-transparent outline-none" />
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function toggleSkin(p, id) { const it = state.skincare[p].find(x => x.id === id); if (it) it.done = !it.done; saveState(); renderApp(); }
+    function editSkin(p, id, v) { const it = state.skincare[p].find(x => x.id === id); if (it) it.name = v; saveState(); }
+    function deleteSkin(p, id) { state.skincare[p] = state.skincare[p].filter(x => x.id !== id); saveState(); renderApp(); }
+    function addSkin(p) { const name = document.getElementById('new-skin-' + p).value.trim(); if (!name) return; state.skincare[p].push({ id: uid('sk'), name, done: false }); saveState(); renderApp(); }
+
+    // --- BUDGET & WISHLIST ---
+    function renderBudget() {
+      const tiers = ['الآن', 'لاحقاً', 'مواسم التخفيضات'];
+      const totalAll = state.budget.reduce((a, b) => a + Number(b.price || 0), 0);
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h2 class="text-xl sm:text-2xl font-bold">الميزانية والأمنيات</h2>
+            <span class="px-3 py-1 rounded-full bg-amber/15 text-amber text-xs font-bold">الإجمالي: ${totalAll} ر.س</span>
+          </div>
+          <div class="${cardCls()}">
+            <div class="flex flex-wrap gap-2">
+              <select id="bu-tier" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm">
+                ${tiers.map(t => `<option value="${t}">${t}</option>`).join('')}
+              </select>
+              <input id="bu-name" type="text" placeholder="اسم العنصر..." class="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+              <input id="bu-price" type="number" placeholder="السعر" class="w-28 px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm" />
+              <button onclick="addBudgetItem()" class="px-4 py-2 rounded-xl bg-lavender text-white text-sm font-semibold">إضافة</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            ${tiers.map(tier => {
+              const items = state.budget.filter(b => b.tier === tier);
+              const sum = items.reduce((a, b) => a + Number(b.price || 0), 0);
+              return `
+                <div class="${cardCls()}">
+                  <div class="flex justify-between items-center mb-3 pb-2 border-b border-slate-200 dark:border-darkborder">
+                    <h3 class="font-bold text-sm">${tier}</h3>
+                    <span class="text-xs font-semibold text-amber">${sum} ر.س</span>
+                  </div>
+                  <div class="space-y-2">
+                    ${items.map(it => `
+                      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-darkbg text-xs">
+                        <input type="checkbox" ${it.bought?'checked':''} onchange="toggleBudget('${it.id}')" class="accent-emerald" />
+                        <input value="${escapeAttr(it.name)}" onchange="editBudget('${it.id}','name',this.value)" class="flex-1 bg-transparent outline-none ${it.bought?'line-through opacity-50':''}" />
+                        <input type="number" value="${it.price}" onchange="editBudget('${it.id}','price',Number(this.value))" class="w-16 bg-transparent font-bold text-left outline-none" />
+                        <button onclick="deleteBudget('${it.id}')" class="text-slate-400 hover:text-rose">×</button>
+                      </div>`).join('')}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function addBudgetItem() {
+      const tier = document.getElementById('bu-tier').value;
+      const name = document.getElementById('bu-name').value.trim();
+      const price = Number(document.getElementById('bu-price').value) || 0;
+      if (!name) return;
+      state.budget.unshift({ id: uid('bu'), tier, name, price, bought: false });
+      saveState(); renderApp();
+    }
+    function toggleBudget(id) { const b = state.budget.find(x => x.id === id); if (b) b.bought = !b.bought; saveState(); renderApp(); }
+    function editBudget(id, f, v) { const b = state.budget.find(x => x.id === id); if (b) b[f] = v; saveState(); }
+    function deleteBudget(id) { state.budget = state.budget.filter(x => x.id !== id); saveState(); renderApp(); }
+
+    // --- ARCHIVE ---
+    function renderArchive() {
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl sm:text-2xl font-bold">الأرشيف والمشاريع</h2>
+          <div class="${cardCls()}">
+            <input id="ar-title" type="text" placeholder="العنوان..." class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm mb-2" />
+            <textarea id="ar-content" rows="3" placeholder="اكتبي ملاحظاتك..." class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-darkbg border border-slate-200 dark:border-darkborder text-sm mb-2 resize-none"></textarea>
+            <button onclick="addArchive()" class="px-4 py-2 rounded-xl bg-lavender text-white text-sm font-semibold">حفظ</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${state.archive.map(a => `
+              <div class="${cardCls()}">
+                <div class="flex justify-between items-start mb-1.5">
+                  <h3 class="font-bold text-sm">${escapeHtml(a.title)}</h3>
+                  <button onclick="deleteArchive('${a.id}')" class="text-slate-400 hover:text-rose text-xs">×</button>
+                </div>
+                <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap">${escapeHtml(a.content)}</p>
+              </div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function addArchive() {
+      const title = document.getElementById('ar-title').value.trim();
+      const content = document.getElementById('ar-content').value.trim();
+      if (!title && !content) return;
+      state.archive.unshift({ id: uid('ar'), title: title || 'ملاحظة', content });
+      saveState(); renderApp();
+    }
+    function deleteArchive(id) { state.archive = state.archive.filter(x => x.id !== id); saveState(); renderApp(); }
+
+    // =========================================================
+    // 5. Initialize
+    // =========================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      const noteEl = document.getElementById('top-quick-note');
+      noteEl.value = state.quickNote || '';
+      noteEl.addEventListener('input', () => { state.quickNote = noteEl.value; saveState(); });
+      renderSidebar();
+      renderApp();
+      updateCountdownDisplay();
+      setInterval(() => {
+        updateCountdownDisplay();
+        if (state.activeSection === 'meals') updateFastingUI();
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
